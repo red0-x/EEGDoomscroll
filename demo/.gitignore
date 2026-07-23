@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+model.joblib
+confusion_matrix.png
+.ipynb_checkpoints/
