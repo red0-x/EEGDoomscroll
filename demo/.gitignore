@@ -5,3 +5,5 @@ __pycache__/
 model.joblib
 confusion_matrix.png
 .ipynb_checkpoints/
+additionals/
+demo/README.md
