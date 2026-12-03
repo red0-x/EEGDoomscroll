@@ -24,8 +24,7 @@ from sklearn.metrics import classification_report, confusion_matrix, ConfusionMa
 import joblib
 
 from synth_data import generate_dataset, STATES
-from preprocessing import preprocess
-from features import extract_feature_vector
+from features import window_to_features
 
 N_SESSIONS = 6
 WINDOWS_PER_STATE = 240
@@ -35,10 +34,10 @@ TEST_SESSIONS = {N_SESSIONS - 2, N_SESSIONS - 1}  # last two sessions held out
 def build_features(X_windows, session_id):
     feats, kept_y_idx, kept_sessions = [], [], []
     for i, window in enumerate(X_windows):
-        cleaned, bad = preprocess(window)
-        if bad:
+        feat, _cleaned = window_to_features(window)
+        if feat is None:
             continue  # bad-window rejection: skip artifact-dominated windows
-        feats.append(extract_feature_vector(cleaned))
+        feats.append(feat)
         kept_y_idx.append(i)
         kept_sessions.append(session_id[i])
     return np.array(feats), kept_y_idx, kept_sessions

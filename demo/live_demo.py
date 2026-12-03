@@ -19,8 +19,7 @@ import matplotlib.animation as animation
 import joblib
 
 from synth_data import generate_window, STATES
-from preprocessing import preprocess
-from features import extract_feature_vector, band_powers, band_power_spectrum, BANDS
+from features import window_to_features, band_powers, band_power_spectrum, BANDS
 from eeg_source import SAMPLING_RATE, CHANNEL_NAMES
 
 WINDOW_SECONDS = 2.0
@@ -56,10 +55,12 @@ class LiveDemoState:
             self.ticks_until_switch = self._new_switch_delay()
 
         raw = generate_window(self.true_state, self.rng, n_seconds=WINDOW_SECONDS)
-        cleaned, bad = preprocess(raw)
-        feat = extract_feature_vector(cleaned).reshape(1, -1)
-        pred = self.clf.predict(feat)[0]
-        return raw, cleaned, pred, bad
+        feat, cleaned = window_to_features(raw)
+        if feat is None:
+            # Same rejection rule as training: never classify an artifact window.
+            return raw, cleaned, None, True
+        pred = self.clf.predict(feat.reshape(1, -1))[0]
+        return raw, cleaned, pred, False
 
 
 def main():
@@ -118,8 +119,14 @@ def main():
         ax_fft.legend(loc="upper right", fontsize=8)
 
         # --- predicted state label ---
-        label_text.set_text(pred.upper())
-        label_text.set_color(STATE_COLORS.get(pred, "black"))
+        if pred is None:
+            label_text.set_text("ARTIFACT\n(no prediction)")
+            label_text.set_color("gray")
+            label_text.set_fontsize(24)
+        else:
+            label_text.set_text(pred.upper())
+            label_text.set_color(STATE_COLORS.get(pred, "black"))
+            label_text.set_fontsize(36)
 
         fig.canvas.draw_idle()
         return []
