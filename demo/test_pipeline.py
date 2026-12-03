@@ -72,3 +72,16 @@ def test_feature_vector_length_matches_bands_and_channels():
     feat = extract_feature_vector(cleaned)
     # 4 bands * n_EEG_channels + 1 (frontal alpha asymmetry); EOG is excluded
     assert feat.shape == (4 * len(EEG_CHANNEL_NAMES) + 1,)
+
+
+def test_bad_window_ignores_eog_amplitude():
+    from eeg_source import CHANNEL_NAMES
+    from preprocessing import is_bad_window, EOG_IDX
+
+    rng = np.random.default_rng(5)
+    w = rng.normal(0, 2, size=(len(CHANNEL_NAMES), 2 * SAMPLING_RATE))
+    w[EOG_IDX, 100] = 500.0
+    assert not is_bad_window(w)  # EOG alone does not reject a window
+    w[0, 100] = 500.0
+    assert is_bad_window(w)  # an EEG channel still does
+    assert is_bad_window(w, eeg_only=False)
