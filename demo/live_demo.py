@@ -17,6 +17,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.animation as animation
 import joblib
+from pathlib import Path
 
 from synth_data import generate_window, STATES
 from features import window_to_features, band_powers, band_power_spectrum, BANDS
@@ -26,12 +27,13 @@ WINDOW_SECONDS = 2.0
 STATE_SWITCH_MIN_S = 15
 STATE_SWITCH_MAX_S = 25
 UPDATE_INTERVAL_MS = 2000
+MODEL_PATH = Path(__file__).resolve().with_name("model.joblib")
 
 
 class LiveDemoState:
     def __init__(self, seed: int = 7):
         self.rng = np.random.default_rng(seed)
-        self.clf = joblib.load("model.joblib")
+        self.clf = joblib.load(MODEL_PATH)
         self.true_state = "rest"
         self.ticks_until_switch = self._new_switch_delay()
         self.tick = 0

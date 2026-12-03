@@ -22,6 +22,7 @@ import matplotlib.pyplot as plt
 from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.metrics import classification_report, confusion_matrix, ConfusionMatrixDisplay
 import joblib
+from pathlib import Path
 
 from synth_data import generate_dataset, STATES
 from features import window_to_features
@@ -29,6 +30,7 @@ from features import window_to_features
 N_SESSIONS = 6
 WINDOWS_PER_STATE = 240
 TEST_SESSIONS = {N_SESSIONS - 2, N_SESSIONS - 1}  # last two sessions held out
+OUT_DIR = Path(__file__).resolve().parent  # artifacts live beside this script
 
 
 def build_features(X_windows, session_id):
@@ -77,11 +79,13 @@ def main():
     disp.plot(ax=ax, cmap="Blues", colorbar=False)
     ax.set_title("Confusion Matrix — SIMULATED DATA ONLY")
     fig.tight_layout()
-    fig.savefig("confusion_matrix.png", dpi=150)
-    print("Saved confusion_matrix.png")
+    cm_path = OUT_DIR / "confusion_matrix.png"
+    fig.savefig(cm_path, dpi=150)
+    print(f"Saved {cm_path}")
 
-    joblib.dump(clf, "model.joblib")
-    print("Saved model.joblib")
+    model_path = OUT_DIR / "model.joblib"
+    joblib.dump(clf, model_path)
+    print(f"Saved {model_path}")
 
 
 if __name__ == "__main__":
