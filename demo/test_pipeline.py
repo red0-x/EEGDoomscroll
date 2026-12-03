@@ -109,3 +109,32 @@ def test_numpy_source_returns_a_contiguous_stream():
     # A window longer than the default 10 s buffer must still work.
     long_window = stream.get_window(12.0)
     assert long_window.shape == (N_CHANNELS, 12 * SAMPLING_RATE)
+
+
+def test_brainflow_init_failure_falls_back_to_numpy(monkeypatch):
+    import eeg_source
+
+    class FailingBoard:
+        def __init__(self, *_args):
+            pass
+
+        def prepare_session(self):
+            raise RuntimeError("no board present")
+
+        def stop_stream(self):
+            raise AssertionError("must not stop a stream that never started")
+
+        def release_session(self):
+            raise AssertionError("must not release a session that never started")
+
+    monkeypatch.setattr(eeg_source, "_HAS_BRAINFLOW", True)
+    monkeypatch.setattr(eeg_source, "BoardShim", lambda *_a: FailingBoard(), raising=False)
+    monkeypatch.setattr(eeg_source, "BrainFlowInputParams", lambda: object(), raising=False)
+    monkeypatch.setattr(
+        eeg_source, "BoardIds", type("B", (), {"SYNTHETIC_BOARD": 0}), raising=False
+    )
+
+    src = eeg_source.EEGSource(use_brainflow=True, seed=0)
+    assert src._backend == "numpy"
+    assert src.get_window(1.0).shape == (N_CHANNELS, SAMPLING_RATE)
+    src.close()
