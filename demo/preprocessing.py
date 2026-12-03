@@ -22,16 +22,21 @@ from __future__ import annotations
 import numpy as np
 from scipy import signal
 
-from eeg_source import SAMPLING_RATE, CHANNEL_NAMES
+from eeg_source import SAMPLING_RATE, CHANNEL_NAMES, EEG_CHANNEL_NAMES
 
 _IDX = {name: i for i, name in enumerate(CHANNEL_NAMES)}
 FRONTAL = [_IDX["Fp1"], _IDX["Fp2"], _IDX["F3"], _IDX["F4"], _IDX["F7"], _IDX["F8"]]
 EOG_IDX = _IDX["EOG"]
+EEG_IDX = [_IDX[name] for name in EEG_CHANNEL_NAMES]
 
 BANDPASS_LOW = 1.0
 BANDPASS_HIGH = 45.0
 NOTCH_FREQ = 60.0
-AMPLITUDE_REJECT_UV = 150.0  # windows with any sample beyond this get flagged
+# Windows with any EEG sample beyond this get flagged. 150 is a conventional
+# threshold for real Cyton data in microvolts; the synthetic data is in
+# arbitrary units (noise sigma=4, alpha up to 18, blinks 40-70), so on
+# synthetic input this value is provisional rather than calibrated.
+AMPLITUDE_REJECT_UV = 150.0
 
 
 def detrend(window: np.ndarray) -> np.ndarray:
@@ -48,8 +53,20 @@ def notch(window: np.ndarray, fs: int = SAMPLING_RATE, freq: float = NOTCH_FREQ)
     return signal.filtfilt(b, a, window, axis=-1)
 
 
-def is_bad_window(window: np.ndarray, threshold_uv: float = AMPLITUDE_REJECT_UV) -> bool:
-    return bool(np.max(np.abs(window)) > threshold_uv)
+def is_bad_window(
+    window: np.ndarray,
+    threshold_uv: float = AMPLITUDE_REJECT_UV,
+    eeg_only: bool = True,
+) -> bool:
+    """Flag windows dominated by large artifacts.
+
+    EOG is excluded by default. That channel carries the blink deflection on
+    purpose, and eog_regress() removes it from the EEG channels, so letting
+    EOG amplitude trip the rejector would discard windows the pipeline can
+    already clean.
+    """
+    data = window[EEG_IDX] if eeg_only else window
+    return bool(np.max(np.abs(data)) > threshold_uv)
 
 
 def eog_regress(window: np.ndarray) -> np.ndarray:

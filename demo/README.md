@@ -47,8 +47,16 @@ its underlying "true" state every 15-25s, and always shows a red
 talk over it — that's the Loom centerpiece. `Ctrl+C` or close the window
 to stop.
 
+The two files `train.py` writes (`model.joblib`, `confusion_matrix.png`) are
+build artifacts, not source. They are generated beside `train.py` and ignored
+by git; rerun `python train.py` to recreate them. `live_demo.py` loads the
+model from its own directory, so it does not matter where you launch it from.
+
 BrainFlow is optional (`pip install brainflow`) — without it,
 `eeg_source.py` falls back to a plain NumPy signal generator automatically.
+If BrainFlow is installed but its board cannot start (no Cyton attached, or
+the device is busy), `EEGSource` logs the reason and uses the same NumPy
+fallback instead of raising.
 
 ## How to swap in a real OpenBCI Cyton later
 

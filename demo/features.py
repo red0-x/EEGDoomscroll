@@ -24,6 +24,7 @@ from __future__ import annotations
 import numpy as np
 
 from eeg_source import SAMPLING_RATE, CHANNEL_NAMES, EEG_CHANNEL_NAMES
+from preprocessing import preprocess
 
 _IDX = {name: i for i, name in enumerate(CHANNEL_NAMES)}
 F3, F4 = _IDX["F3"], _IDX["F4"]
@@ -38,6 +39,13 @@ BANDS = {
     "alpha": (8, 12),
     "beta": (12, 30),
 }
+
+# Window-length constraint: a 2.0 s window gives an FFT bin spacing of 0.5 Hz,
+# so delta (1-4 Hz) gets only a handful of bins, the lowest sitting right on the
+# 1 Hz high-pass corner. Linear detrend also removes very slow components delta
+# partly comprises. Treat delta on 2 s windows as coarse and filter-edge
+# sensitive, not a clean estimate of cortical delta. Use 4-8 s windows (or drop
+# delta and raise BANDPASS_LOW) before making claims about it.
 
 
 def band_power_spectrum(window: np.ndarray, fs: int = SAMPLING_RATE):
@@ -86,6 +94,17 @@ def extract_feature_vector(window: np.ndarray, fs: int = SAMPLING_RATE) -> np.nd
     flat = np.concatenate([powers[b] for b in BANDS])  # n_eeg * n_bands
     faa = np.array([frontal_alpha_asymmetry(window, fs=fs)])
     return np.concatenate([flat, faa])
+
+
+def window_to_features(window: np.ndarray, fs: int = SAMPLING_RATE):
+    """Preprocess and featurise one window the same way on every path.
+
+    Returns (features, cleaned_window), or (None, cleaned_window) when the
+    window is rejected as artifact-dominated. Training and the live demo both
+    go through this function so they cannot drift apart.
+    """
+    cleaned, bad = preprocess(window, fs=fs)
+    return (None, cleaned) if bad else (extract_feature_vector(cleaned, fs=fs), cleaned)
 
 
 def feature_names() -> list[str]:
