@@ -15,7 +15,9 @@ def test_generate_window_shape():
         assert np.isfinite(w).all()
 
 
-def test_preprocess_removes_60hz_line_noise():
+def test_preprocess_attenuates_60hz_line_noise():
+    # End-to-end check. The 1-45 Hz bandpass already does most of the attenuation
+    # here; test_notch_attenuates_60hz_not_10hz covers the notch stage on its own.
     rng = np.random.default_rng(1)
     raw = generate_window("rest", rng)
     cleaned, _ = preprocess(raw)
@@ -26,6 +28,25 @@ def test_preprocess_removes_60hz_line_noise():
     raw_power = np.abs(np.fft.rfft(raw, axis=-1))[:, idx_60].mean()
     clean_power = np.abs(np.fft.rfft(cleaned, axis=-1))[:, idx_60].mean()
     assert clean_power < raw_power * 0.5
+
+
+def test_notch_attenuates_60hz_not_10hz():
+    rng = np.random.default_rng(4)
+    n_samples = 2 * SAMPLING_RATE
+    t = np.arange(n_samples) / SAMPLING_RATE
+    raw = (np.sin(2 * np.pi * 60 * t) + np.sin(2 * np.pi * 10 * t))[None, :]
+    raw = raw + rng.normal(0, 0.1, size=raw.shape)  # broadband noise
+    filtered = notch(raw)
+
+    freqs = np.fft.rfftfreq(n_samples, d=1 / SAMPLING_RATE)
+
+    def amp_at(x, f):
+        return np.abs(np.fft.rfft(x, axis=-1))[0, np.argmin(np.abs(freqs - f))]
+
+    # Strong attenuation at 60 Hz (filtfilt edge transients leak a little energy
+    # back into the bin), and essentially none at 10 Hz.
+    assert amp_at(filtered, 60) < 0.1 * amp_at(raw, 60)
+    assert amp_at(filtered, 10) > 0.95 * amp_at(raw, 10)
 
 
 def test_rest_has_more_posterior_alpha_than_doomscroll():
