@@ -85,3 +85,27 @@ def test_bad_window_ignores_eog_amplitude():
     w[0, 100] = 500.0
     assert is_bad_window(w)  # an EEG channel still does
     assert is_bad_window(w, eeg_only=False)
+
+
+def test_numpy_source_returns_a_contiguous_stream():
+    from eeg_source import EEGSource
+
+    class ZeroNoise:
+        @staticmethod
+        def normal(_mean, _std, size):
+            return np.zeros(size)
+
+    stream = EEGSource(use_brainflow=False, seed=0)
+    stream.rng = ZeroNoise()  # isolate the phase-continuous alpha term
+    w1 = stream.get_window(2.0)
+    w2 = stream.get_window(2.0)
+    t = np.arange(4 * SAMPLING_RATE) / SAMPLING_RATE
+    expected_alpha = 10 * np.sin(2 * np.pi * 10 * t)[None, :]
+    assert np.allclose(np.hstack([w1, w2]), expected_alpha)
+
+    # The returned window is the tail of the rolling buffer.
+    assert np.allclose(w2, stream._buffer[:, -w2.shape[1]:])
+
+    # A window longer than the default 10 s buffer must still work.
+    long_window = stream.get_window(12.0)
+    assert long_window.shape == (N_CHANNELS, 12 * SAMPLING_RATE)

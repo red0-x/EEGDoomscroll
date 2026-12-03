@@ -52,9 +52,11 @@ class EEGSource:
             self.eeg_channels = BoardShim.get_eeg_channels(self.board_id)[:N_CHANNELS]
         else:
             self.board = None
-            # rolling buffer for the numpy fallback
-            self._buffer = np.zeros((N_CHANNELS, SAMPLING_RATE * 10))
-            self._t = 0.0
+            # Rolling buffer for the numpy fallback. It starts empty and grows
+            # to hold at least 10 s (or the largest requested window).
+            self._buffer = np.zeros((N_CHANNELS, 0))
+            self._buffer_capacity = SAMPLING_RATE * 10
+            self._n_generated = 0
 
     def get_window(self, n_seconds: float = 2.0) -> np.ndarray:
         """Return the latest window as (N_CHANNELS, n_seconds*SAMPLING_RATE)."""
@@ -68,14 +70,21 @@ class EEGSource:
                 window = np.hstack([pad, window])
             return window
 
-        # NumPy fallback: plain pink-ish noise, no state labeling here —
-        # synth_data.py owns the labeled, state-dependent generation used
-        # for training and for the live demo.
-        t = self._t + np.arange(n_samples) / SAMPLING_RATE
-        self._t += n_seconds
-        window = self.rng.normal(0, 5, size=(N_CHANNELS, n_samples))
-        window += 10 * np.sin(2 * np.pi * 10 * t)[None, :]  # baseline alpha hum
-        return window
+        # NumPy fallback: append one contiguous block to the rolling buffer and
+        # return its tail, so consecutive calls share sample history instead of
+        # fabricating unrelated noise every time. Noise is white by design; the
+        # alpha sinusoid stays phase-continuous via _n_generated.
+        start = self._n_generated
+        t = (start + np.arange(n_samples)) / SAMPLING_RATE
+        self._n_generated += n_samples
+        block = self.rng.normal(0, 5, size=(N_CHANNELS, n_samples))
+        block += 10 * np.sin(2 * np.pi * 10 * t)[None, :]  # baseline alpha hum
+
+        if n_samples > self._buffer_capacity:
+            self._buffer_capacity = n_samples
+        self._buffer = np.hstack([self._buffer, block])
+        self._buffer = self._buffer[:, -self._buffer_capacity:]
+        return self._buffer[:, -n_samples:]
 
     def close(self):
         if self._backend == "brainflow" and self.board is not None:
