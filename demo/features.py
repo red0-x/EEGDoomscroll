@@ -40,6 +40,13 @@ BANDS = {
     "beta": (12, 30),
 }
 
+# Window-length constraint: a 2.0 s window gives an FFT bin spacing of 0.5 Hz,
+# so delta (1-4 Hz) gets only a handful of bins, the lowest sitting right on the
+# 1 Hz high-pass corner. Linear detrend also removes very slow components delta
+# partly comprises. Treat delta on 2 s windows as coarse and filter-edge
+# sensitive, not a clean estimate of cortical delta. Use 4-8 s windows (or drop
+# delta and raise BANDPASS_LOW) before making claims about it.
+
 
 def band_power_spectrum(window: np.ndarray, fs: int = SAMPLING_RATE):
     """Hann-windowed FFT power spectrum. Returns (freqs, power) per channel.
