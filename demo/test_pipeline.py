@@ -138,3 +138,17 @@ def test_brainflow_init_failure_falls_back_to_numpy(monkeypatch):
     assert src._backend == "numpy"
     assert src.get_window(1.0).shape == (N_CHANNELS, SAMPLING_RATE)
     src.close()
+
+
+def test_generate_dataset_has_per_session_nuisance_and_is_deterministic():
+    from synth_data import generate_dataset
+
+    X, y, sess = generate_dataset(n_windows_per_state=80, n_sessions=4, seed=42)
+    X2, _, _ = generate_dataset(n_windows_per_state=80, n_sessions=4, seed=42)
+    assert all(np.array_equal(a, b) for a, b in zip(X, X2))
+
+    means = [
+        float(np.mean(np.stack([X[i] for i in range(len(X)) if sess[i] == k])))
+        for k in range(4)
+    ]
+    assert len(set(round(m, 6) for m in means)) == 4  # sessions are not identical
